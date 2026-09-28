@@ -26,6 +26,7 @@ export interface BarSettings {
   accentColor: string;
   barHeight: number;
   themePreset: string;
+  fontFamily: string;
 }
 
 export const DEFAULT_SETTINGS: BarSettings = {
@@ -37,6 +38,7 @@ export const DEFAULT_SETTINGS: BarSettings = {
   accentColor: "#0a84ff",
   barHeight: 28,
   themePreset: "midnight",
+  fontFamily: "jetbrains",
 };
 
 let cached: BarSettings | null = null;
@@ -90,6 +92,7 @@ export function normalizeSettings(raw: unknown): BarSettings {
     accentColor: isHexColor(raw.accentColor) ? raw.accentColor : base.accentColor,
     barHeight: clampInt(raw.barHeight, 20, 60, base.barHeight),
     themePreset: isString(raw.themePreset) ? raw.themePreset : base.themePreset,
+    fontFamily: isString(raw.fontFamily) ? raw.fontFamily : base.fontFamily,
   };
 }
 
@@ -163,6 +166,7 @@ export async function saveSettings(patch: unknown): Promise<BarSettings> {
       next.barHeight = clampInt(patch.barHeight, 20, 60, current.barHeight);
     }
     if (isString(patch.themePreset)) next.themePreset = patch.themePreset;
+    if (isString(patch.fontFamily)) next.fontFamily = patch.fontFamily;
   }
   cached = next;
   await persist();

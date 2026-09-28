@@ -22,6 +22,7 @@ export interface BarSettings {
   accentColor: string;
   barHeight: number;
   themePreset: string;
+  fontFamily: string;
 }
 
 export const DEFAULT_SETTINGS: BarSettings = {
@@ -33,7 +34,32 @@ export const DEFAULT_SETTINGS: BarSettings = {
   accentColor: "#0a84ff",
   barHeight: 28,
   themePreset: "midnight",
+  fontFamily: "jetbrains",
 };
+
+export interface FontOption {
+  id: string;
+  name: string;
+  stack: string;
+}
+
+/**
+ * Selectable fonts. JetBrains Mono is bundled via @font-face (see styles.css),
+ * so it renders even when not installed system-wide. The others rely on the
+ * built-in macOS fonts.
+ */
+export const FONT_OPTIONS: FontOption[] = [
+  { id: "jetbrains", name: "JetBrains Mono", stack: '"JetBrains Mono", "SF Mono", "Menlo", "Monaco", monospace' },
+  { id: "sf-mono", name: "SF Mono", stack: '"SF Mono", "Menlo", "Monaco", monospace' },
+  { id: "menlo", name: "Menlo", stack: '"Menlo", "Monaco", monospace' },
+  { id: "monaco", name: "Monaco", stack: '"Monaco", monospace' },
+  { id: "system", name: "System", stack: '-apple-system, "SF Pro Text", system-ui, sans-serif' },
+];
+
+/** Resolve a font-family id into a CSS font-family stack. */
+export function fontStack(id: string): string {
+  return FONT_OPTIONS.find((f) => f.id === id)?.stack ?? FONT_OPTIONS[0].stack;
+}
 
 export interface ThemePreset {
   id: string;
@@ -91,5 +117,6 @@ export function mergeSettings(raw: unknown): BarSettings {
     accentColor: typeof raw.accentColor === "string" ? raw.accentColor : base.accentColor,
     barHeight: typeof raw.barHeight === "number" ? raw.barHeight : base.barHeight,
     themePreset: typeof raw.themePreset === "string" ? raw.themePreset : base.themePreset,
+    fontFamily: typeof raw.fontFamily === "string" ? raw.fontFamily : base.fontFamily,
   };
 }

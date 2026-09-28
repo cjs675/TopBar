@@ -13,6 +13,7 @@ import { Settings as SettingsIcon, BatteryCharging, BatteryLow, BatteryMedium, B
 
 import {
   DEFAULT_SETTINGS,
+  fontStack,
   getPreset,
   mergeSettings,
   type BarSettings,
@@ -194,6 +195,7 @@ export function HomeView() {
         background: barColor,
         color: textColor,
         fontSize,
+        fontFamily: fontStack(settings.fontFamily),
         paddingLeft: 14,
         paddingRight: 10,
         borderBottom: `1px solid ${accentColor}22`,

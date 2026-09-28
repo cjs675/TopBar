@@ -27,6 +27,7 @@ import type { NativeThemeInfo } from "@glaze/core/ipc";
 
 import {
   DEFAULT_SETTINGS,
+  FONT_OPTIONS,
   THEME_PRESETS,
   getPreset,
   mergeSettings,
@@ -242,6 +243,24 @@ export function SettingsView() {
         {/* Bar size */}
         <FieldSet title="Bar">
           <FieldGroup>
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldLabel>Font</FieldLabel>
+              </FieldContent>
+              <Select value={settings.fontFamily} onValueChange={(v) => patch({ fontFamily: v })}>
+                <SelectTrigger size="small" variant="transparent" className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FONT_OPTIONS.map((f) => (
+                    <SelectItem key={f.id} value={f.id}>
+                      {f.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
             <Field orientation="horizontal">
               <FieldContent>
                 <FieldLabel htmlFor="bar-height">Bar height</FieldLabel>
