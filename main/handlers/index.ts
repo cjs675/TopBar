@@ -7,10 +7,15 @@
 import * as path from "path";
 import { fileURLToPath } from "url";
 
-import { appHandlers } from "./app.js";
-import { getSettingsWindow, openSettingsWindow } from "../windows/settings-window.js";
+import { app, ipcMain, logger, Menu, screen } from "@glaze/core/backend";
 
-import { ipcMain, logger } from "@glaze/core/backend";
+import { getSettingsWindow, openSettingsWindow } from "../windows/settings-window.js";
+import { relayoutBarWindows } from "../windows/bar-windows.js";
+import {
+  loadSettings,
+  saveSettings,
+} from "../services/settings-service.js";
+import { getBattery, initBatteryListeners } from "../services/battery-service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,32 +23,59 @@ const __dirname = path.dirname(__filename);
 export function registerHandlers(): void {
   logger.info("handlers", "Registering IPC handlers...");
 
-  // Register app handlers using ipcMain API
-  ipcMain.handle("app:getInfo", async (_event) => {
-    return await appHandlers.getInfo();
+  // ── Settings ─────────────────────────────────────────────────────────
+  ipcMain.handle("settings:get", async () => {
+    return await loadSettings();
+  });
+
+  ipcMain.handle("settings:set", async (_event, patch: unknown) => {
+    const next = await saveSettings(patch);
+    // Bar height may have changed — resize/reposition all bar windows.
+    relayoutBarWindows();
+    return next;
+  });
+
+  // ── Battery ──────────────────────────────────────────────────────────
+  initBatteryListeners();
+  ipcMain.handle("battery:get", async () => {
+    return await getBattery();
+  });
+
+  // ── Settings window ──────────────────────────────────────────────────
+  ipcMain.handle("window:openSettings", async () => {
+    await openSettingsWindow();
+  });
+
+  ipcMain.handle("window:closeSettings", async () => {
+    getSettingsWindow()?.close();
+  });
+
+  // ── Bar context menu (Settings… / Quit) ───────────────────────────────
+  ipcMain.handle("bar:showContextMenu", async () => {
+    const menu = Menu.buildFromTemplate([
+      {
+        label: "Settings…",
+        click: async () => {
+          await openSettingsWindow();
+        },
+      },
+      { type: "separator" },
+      {
+        label: "Quit TopBar",
+        accelerator: "Command+Q",
+        click: () => {
+          app.quit();
+        },
+      },
+    ]);
+    const { x, y } = screen.getCursorScreenPoint();
+    menu.popup({ x, y });
   });
 
   // Return the .glaze project path (used for deep links back to the host)
-  // __dirname = build/main, so two levels up is the app root
   ipcMain.handle("app:getProjectPath", async () => {
     return path.join(__dirname, "..", "..");
   });
 
-  // Settings window handlers
-  ipcMain.handle("window:openSettings", async (_event) => {
-    await openSettingsWindow();
-  });
-
-  ipcMain.handle("window:closeSettings", async (_event) => {
-    getSettingsWindow()?.close();
-  });
-
   logger.info("handlers", "✓ IPC handlers registered");
-
-  // TODO: Add more handlers here using ipcMain.handle()
-  // Example:
-  // ipcMain.handle('file:read', async (event, path) => {
-  //   const fs = await import('fs/promises');
-  //   return await fs.readFile(path, 'utf-8');
-  // });
 }

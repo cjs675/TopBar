@@ -8,3 +8,12 @@
 @source "./**/*.{ts,tsx}";
 @source not "./preload.ts";
 @source not "./dev/**/*";
+
+/* The bar window is a transparent overlay; the renderer draws the opaque bar.
+   Scoped to <html class="no-background"> so the settings window keeps its
+   normal window material. */
+html.no-background,
+html.no-background body,
+html.no-background #root {
+  background: transparent;
+}

@@ -1,66 +1,221 @@
-// EXAMPLE VIEW - Replace this entire component
-//
-// This template uses IPC APIs with a secure preload pattern.
-//
-// === SECURITY MODEL ===
-// - Renderer code should NOT import ipcRenderer directly
-// - Use contextBridge in a preload script to expose specific APIs
-// - Channel names follow channel naming convention: "module:method" (e.g., "dialog:showOpenDialog")
-//
-// === PRELOAD SCRIPT (preload.ts) ===
-// ```
-// import { ipcRenderer, contextBridge } from '@glaze/core/preload';
-//
-// contextBridge.exposeInMainWorld('myAppAPI', {
-//   getInfo: () => ipcRenderer.invoke('app:getInfo'),
-//   saveFile: (name: string, data: string) => ipcRenderer.invoke('file:save', { name, data }),
-//   showOpenDialog: (options: any) => ipcRenderer.invoke('dialog:showOpenDialog', options),
-// });
-// ```
-//
-// === RENDERER CODE (your components) ===
-// ```
-// // Only use the exposed API - no direct ipcRenderer access
-// const info = await window.myAppAPI.getInfo();
-// await window.myAppAPI.saveFile('test.txt', 'hello');
-// const result = await window.myAppAPI.showOpenDialog({ properties: ['openFile'] });
-// ```
-//
-// === BACKEND HANDLERS (main/handlers/index.ts) ===
-// ```
-// import { ipcMain, dialog } from '@glaze/core/backend';
-//
-// // Custom handler
-// ipcMain.handle('app:getInfo', async () => {
-//   return { name: 'My App', version: '1.0.0' };
-// });
-//
-// // Built-in modules work directly through the Glaze APIs
-// // The native API handlers are already registered for:
-// //   dialog:showOpenDialog, dialog:showSaveDialog, dialog:showMessageBox
-// //   shell:openPath, shell:openExternal, shell:trashItem, shell:beep
-// //   screen:getPrimaryDisplay, screen:getAllDisplays, etc.
-// //   clipboard:readText, clipboard:writeText
-// //   nativeTheme:getInfo, nativeTheme:setThemeSource
-// //   Menu:setApplicationMenu, Menu:popup
-// ```
+/**
+ * TopBar — the widget bar rendered at the top of every display.
+ *
+ * A frameless, transparent, always-on-top window draws an opaque bar with the
+ * user's chosen colors. It shows date, time, and battery percentage (each
+ * toggleable), plus a gear button that opens the Settings window. Right-click
+ * the gear for a Settings/Quit context menu. State is owned by the backend and
+ * synced here via the `settings:changed` broadcast.
+ */
 
-import { Toolbar, ToolbarContent, ToolbarTitle } from "@glaze/core/components";
+import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Settings as SettingsIcon, BatteryCharging, BatteryLow, BatteryMedium, BatteryFull, Battery } from "lucide-react";
 
-declare const __APP_DISPLAY_NAME__: string | undefined;
+import {
+  DEFAULT_SETTINGS,
+  getPreset,
+  mergeSettings,
+  type BarSettings,
+} from "./bar-settings";
+
+interface BatteryState {
+  percent: number | null;
+  charging: boolean;
+  present: boolean;
+}
+
+const EMPTY_BATTERY: BatteryState = { percent: null, charging: false, present: false };
+
+function pad(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+function useSettings(): [BarSettings, (patch: Partial<BarSettings>) => void] {
+  const [settings, setSettings] = useState<BarSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    let mounted = true;
+    void window.glazeAPI.glaze.ipc
+      .invoke<BarSettings>("settings:get")
+      .then((raw) => {
+        if (mounted) setSettings(mergeSettings(raw));
+      })
+      .catch(() => {});
+
+    const unsubscribe = window.glazeAPI.glaze.ipc.on("settings:changed", (_event, raw) => {
+      setSettings(mergeSettings(raw));
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const update = useCallback((patch: Partial<BarSettings>) => {
+    void window.glazeAPI.glaze.ipc.invoke("settings:set", patch).catch(() => {});
+  }, []);
+
+  return [settings, update];
+}
+
+function useBattery(enabled: boolean): BatteryState {
+  const [battery, setBattery] = useState<BatteryState>(EMPTY_BATTERY);
+
+  useEffect(() => {
+    if (!enabled) {
+      setBattery(EMPTY_BATTERY);
+      return;
+    }
+
+    let mounted = true;
+    const fetchBattery = () => {
+      void window.glazeAPI.glaze.ipc
+        .invoke<BatteryState>("battery:get")
+        .then((state) => {
+          if (mounted) setBattery(state);
+        })
+        .catch(() => {});
+    };
+
+    fetchBattery();
+    const interval = window.setInterval(fetchBattery, 20_000);
+
+    const unsubscribe = window.glazeAPI.glaze.ipc.on("battery:changed", (_event, state) => {
+      setBattery(state as BatteryState);
+    });
+
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+      unsubscribe();
+    };
+  }, [enabled]);
+
+  return battery;
+}
+
+function useClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+function formatTime(now: Date, use24Hour: boolean, showSeconds: boolean): string {
+  const h24 = now.getHours();
+  const h = use24Hour ? h24 : (h24 % 12) || 12;
+  let time = `${pad(h)}:${pad(now.getMinutes())}`;
+  if (showSeconds) time += `:${pad(now.getSeconds())}`;
+  if (!use24Hour) time += ` ${h24 >= 12 ? "PM" : "AM"}`;
+  return time;
+}
+
+function formatDate(now: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(now);
+}
+
+function BatteryWidget({ battery, settings }: { battery: BatteryState; settings: BarSettings }) {
+  if (!battery.present || battery.percent === null) return null;
+
+  const low = battery.percent < 20 && !battery.charging;
+  const color = battery.charging || low ? settings.accentColor : settings.textColor;
+
+  let Icon: typeof Battery = Battery;
+  if (battery.charging) Icon = BatteryCharging;
+  else if (battery.percent >= 90) Icon = BatteryFull;
+  else if (battery.percent >= 50) Icon = BatteryMedium;
+  else if (battery.percent < 20) Icon = BatteryLow;
+
+  return (
+    <div className="no-drag flex items-center gap-1.5" style={{ color }}>
+      <Icon className="shrink-0" size={13} strokeWidth={2} />
+      <span className="tabular-nums">{battery.percent}%</span>
+    </div>
+  );
+}
 
 export function HomeView() {
+  const [settings] = useSettings();
+  const now = useClock();
+  const battery = useBattery(settings.widgets.battery);
+
+  // Apply the active preset's colors unless the user is on "custom".
+  const preset = getPreset(settings.themePreset);
+  const barColor = settings.themePreset === "custom" ? settings.barColor : (preset?.barColor ?? settings.barColor);
+  const textColor = settings.themePreset === "custom" ? settings.textColor : (preset?.textColor ?? settings.textColor);
+  const accentColor = settings.themePreset === "custom" ? settings.accentColor : (preset?.accentColor ?? settings.accentColor);
+  const effectiveSettings: BarSettings = { ...settings, barColor, textColor, accentColor };
+
+  const openSettings = useCallback(() => {
+    void window.glazeAPI.glaze.ipc.invoke("window:openSettings").catch(() => {});
+  }, []);
+
+  const showContextMenu = useCallback((event: ReactMouseEvent) => {
+    event.preventDefault();
+    void window.glazeAPI.glaze.ipc.invoke("bar:showContextMenu").catch(() => {});
+  }, []);
+
+  const fontSize = Math.max(11, Math.min(15, Math.round(settings.barHeight * 0.5)));
+
+  const showClock = settings.widgets.clock;
+  const showDate = settings.widgets.date;
+  const showBattery = settings.widgets.battery && battery.present;
+  const hasLeft = showClock || showDate;
+
   return (
-    <div className="h-full flex flex-col">
-      <Toolbar>
-        <ToolbarContent>
-          <ToolbarTitle>{/* Page title */}</ToolbarTitle>
-        </ToolbarContent>
-      </Toolbar>
-      <div className="h-full flex flex-col gap-2 w-full text-center absolute inset-0 justify-center items-center">
-        <h1 className="text-heading1 font-normal shimmer-text">
-          {__APP_DISPLAY_NAME__ || "Glaze App"}
-        </h1>
+    <div
+      className="drag-region h-full w-full flex items-center justify-between select-none overflow-hidden"
+      style={{
+        background: barColor,
+        color: textColor,
+        fontSize,
+        paddingLeft: 14,
+        paddingRight: 10,
+        borderBottom: `1px solid ${accentColor}22`,
+      }}
+      onContextMenu={showContextMenu}
+    >
+      {/* Left group: date + clock */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        {showDate && <span className="shrink-0 truncate">{formatDate(now)}</span>}
+        {showDate && showClock && (
+          <span className="shrink-0 opacity-30" aria-hidden="true">
+            |
+          </span>
+        )}
+        {showClock && (
+          <span className="shrink-0 tabular-nums font-medium">
+            {formatTime(now, settings.use24Hour, settings.showSeconds)}
+          </span>
+        )}
+      </div>
+
+      {/* Right group: battery + gear */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        {showBattery && <BatteryWidget battery={battery} settings={effectiveSettings} />}
+        {hasLeft || showBattery ? (
+          <span className="shrink-0 opacity-30" aria-hidden="true">
+            |
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="no-drag shrink-0 flex items-center justify-center rounded-md transition-colors"
+          style={{ color: textColor, width: 22, height: 22 }}
+          onClick={openSettings}
+          onContextMenu={showContextMenu}
+          aria-label="TopBar settings"
+          title="Settings"
+        >
+          <SettingsIcon size={14} strokeWidth={2} />
+        </button>
       </div>
     </div>
   );

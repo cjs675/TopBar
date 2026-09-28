@@ -1,4 +1,4 @@
-import { BrowserWindow, logger } from "@glaze/core/backend";
+import { app, BrowserWindow, logger } from "@glaze/core/backend";
 import { getPreloadPath, getWindowUrl } from "./window-paths.js";
 
 let settingsWindow: BrowserWindow | null = null;
@@ -8,18 +8,22 @@ export async function openSettingsWindow(): Promise<void> {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     logger.debug("settings", "Settings window already exists, showing it");
     settingsWindow.show();
+    settingsWindow.focus();
     return;
   }
 
   logger.info("settings", "Creating settings window");
 
+  // Accessory (Dock-less) apps need a temporary Dock tile to focus a normal window.
+  await app.dock.show();
+
   settingsWindow = new BrowserWindow({
     windowKey: "settings",
-    width: 520,
-    height: 300,
-    minWidth: 400,
-    minHeight: 200,
-    title: "Settings",
+    width: 480,
+    height: 560,
+    minWidth: 420,
+    minHeight: 480,
+    title: "TopBar Settings",
     show: false,
     center: true,
     webPreferences: {
@@ -29,10 +33,13 @@ export async function openSettingsWindow(): Promise<void> {
 
   settingsWindow.once("ready-to-show", () => {
     settingsWindow?.show();
+    settingsWindow?.focus();
   });
 
   settingsWindow.on("closed", () => {
     settingsWindow = null;
+    // Return to Dock-less state now that the settings window is gone.
+    app.dock.hide();
   });
 
   const url = await getWindowUrl("settings-window.html");
