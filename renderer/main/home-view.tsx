@@ -69,17 +69,14 @@ function useBattery(enabled: boolean): BatteryState {
     }
 
     let mounted = true;
-    const fetchBattery = () => {
-      void window.glazeAPI.glaze.ipc
-        .invoke<BatteryState>("battery:get")
-        .then((state) => {
-          if (mounted) setBattery(state);
-        })
-        .catch(() => {});
-    };
-
-    fetchBattery();
-    const interval = window.setInterval(fetchBattery, 20_000);
+    // One initial fetch; all further updates come from the backend's single
+    // `battery:changed` broadcast (driven by one 60s timer + power events).
+    void window.glazeAPI.glaze.ipc
+      .invoke<BatteryState>("battery:get")
+      .then((state) => {
+        if (mounted) setBattery(state);
+      })
+      .catch(() => {});
 
     const unsubscribe = window.glazeAPI.glaze.ipc.on("battery:changed", (_event, state) => {
       setBattery(state as BatteryState);
@@ -87,7 +84,6 @@ function useBattery(enabled: boolean): BatteryState {
 
     return () => {
       mounted = false;
-      window.clearInterval(interval);
       unsubscribe();
     };
   }, [enabled]);
@@ -95,12 +91,34 @@ function useBattery(enabled: boolean): BatteryState {
   return battery;
 }
 
-function useClock(): Date {
+/**
+ * Clock hook. When seconds are shown we tick every 1s. Otherwise we align the
+ * first tick to the next minute boundary and then tick every 60s, so an idle
+ * bar wakes roughly once per minute instead of 60 times.
+ */
+function useClock(showSeconds: boolean): Date {
   const [now, setNow] = useState(() => new Date());
+
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (showSeconds) {
+      const id = window.setInterval(() => setNow(new Date()), 1000);
+      return () => window.clearInterval(id);
+    }
+
+    let timeoutId = 0;
+    let intervalId = 0;
+    const msToNextMinute = 60_000 - (Date.now() % 60_000);
+    timeoutId = window.setTimeout(() => {
+      setNow(new Date());
+      intervalId = window.setInterval(() => setNow(new Date()), 60_000);
+    }, msToNextMinute);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+    };
+  }, [showSeconds]);
+
   return now;
 }
 
@@ -143,7 +161,7 @@ function BatteryWidget({ battery, settings }: { battery: BatteryState; settings:
 
 export function HomeView() {
   const [settings] = useSettings();
-  const now = useClock();
+  const now = useClock(settings.showSeconds);
   const battery = useBattery(settings.widgets.battery);
 
   // Apply the active preset's colors unless the user is on "custom".

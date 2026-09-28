@@ -2,9 +2,11 @@
  * Battery service — reads macOS battery level via `pmset -g batt`.
  *
  * `powerMonitor` exposes on-battery/on-AC transitions but no percentage, so we
- * shell out to `/usr/bin/pmset` (execFile, no shell interpolation) and cache the
- * result with a short TTL. On power-source transitions we invalidate the cache
- * and broadcast `battery:changed` so bar windows refresh immediately.
+ * shell out to `/usr/bin/pmset` (execFile, no shell interpolation). To stay
+ * lightweight there is a SINGLE backend timer (one `pmset` spawn per minute)
+ * that refreshes the cache and broadcasts `battery:changed` to every bar
+ * window — renderers never poll. Plug/unplug transitions refresh instantly via
+ * `powerMonitor` listeners.
  */
 
 import { execFile } from "child_process";
@@ -23,9 +25,11 @@ export interface BatteryState {
   present: boolean;
 }
 
+const POLL_INTERVAL_MS = 60_000;
+
 let state: BatteryState = { percent: null, charging: false, present: false };
-let lastFetch = 0;
-const CACHE_TTL_MS = 10_000;
+let hasFetched = false;
+let pollTimer: NodeJS.Timeout | null = null;
 let listenersWired = false;
 
 function parsePmset(stdout: string): BatteryState {
@@ -54,13 +58,13 @@ async function readBattery(): Promise<BatteryState> {
 
 async function refresh(): Promise<BatteryState> {
   state = await readBattery();
-  lastFetch = Date.now();
+  hasFetched = true;
   return state;
 }
 
-/** Returns cached state if fresh, otherwise re-reads. */
+/** Returns cached state, reading once on first call. */
 export async function getBattery(): Promise<BatteryState> {
-  if (Date.now() - lastFetch < CACHE_TTL_MS) return state;
+  if (hasFetched) return state;
   return refresh();
 }
 
@@ -69,6 +73,28 @@ export async function refreshBattery(): Promise<BatteryState> {
   await refresh();
   ipcMain.broadcast("battery:changed", state);
   return state;
+}
+
+/**
+ * Start the single shared polling timer + power-transition listeners. One
+ * `pmset` spawn per minute regardless of how many bar windows are open.
+ */
+export function startBatteryPolling(): void {
+  initBatteryListeners();
+  if (pollTimer) return;
+  // Refresh now so the first broadcast is prompt, then every 60s.
+  void refreshBattery().catch(() => {});
+  pollTimer = setInterval(() => {
+    void refreshBattery().catch(() => {});
+  }, POLL_INTERVAL_MS);
+}
+
+/** Stop the polling timer (called on before-quit). */
+export function stopBatteryPolling(): void {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 }
 
 /** Wire power-source transition listeners once. Safe to call multiple times. */
@@ -82,3 +108,4 @@ export function initBatteryListeners(): void {
     void refreshBattery().catch(() => {});
   });
 }
+

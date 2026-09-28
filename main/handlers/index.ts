@@ -15,7 +15,7 @@ import {
   loadSettings,
   saveSettings,
 } from "../services/settings-service.js";
-import { getBattery, initBatteryListeners } from "../services/battery-service.js";
+import { getBattery, startBatteryPolling } from "../services/battery-service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,7 +36,8 @@ export function registerHandlers(): void {
   });
 
   // ── Battery ──────────────────────────────────────────────────────────
-  initBatteryListeners();
+  // One shared 60s timer + instant plug/unplug refresh; renderers only subscribe.
+  startBatteryPolling();
   ipcMain.handle("battery:get", async () => {
     return await getBattery();
   });
