@@ -1,8 +1,5 @@
 import { ipcRenderer, contextBridge } from "@glaze/core/preload";
 
-// @ts-ignore dev-only parity probes; in renderer/dev/ (excluded from scaffolded apps)
-import { registerParityProbes } from "./dev/parity-preload.js";
-
 type GlazeIpcEvent = {
   channel?: string;
   ports: MessagePort[];
@@ -70,11 +67,6 @@ if (
   window.setTimeout(exposeGlazeAPI, 200);
 } else {
   exposeGlazeAPI();
-}
-
-// eslint-disable-next-line no-undef
-if (process.env.GLAZE_DEV_HARNESS === "1") {
-  registerParityProbes(contextBridge, ipcRenderer);
 }
 
 export type GlazeAPI = typeof glazeAPI;

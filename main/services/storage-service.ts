@@ -32,7 +32,6 @@ const POLL_INTERVAL_MS = 30_000;
 
 let state: StorageState = { free: 0, used: 0, total: 0 };
 let pollTimer: NodeJS.Timeout | null = null;
-let listenersWired = false;
 
 /**
  * Parse `diskutil apfs list` output for container-level stats.
@@ -115,10 +114,4 @@ export function stopStoragePolling(): void {
     clearInterval(pollTimer);
     pollTimer = null;
   }
-}
-
-export function initStorageListeners(): void {
-  if (listenersWired) return;
-  listenersWired = true;
-  // Placeholder hook for future instant-refresh triggers (e.g. mount events).
 }

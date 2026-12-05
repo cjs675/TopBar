@@ -177,10 +177,6 @@ export async function saveSettings(patch: unknown): Promise<BarSettings> {
     if (isObject(patch.widgets)) {
       next.widgets = { ...current.widgets, ...normalizedPatch.widgets };
     }
-    if (isObject(patch.widgets) && isBoolean(patch.widgets.network))
-      next.widgets.network = patch.widgets.network;
-    if (isObject(patch.widgets) && isBoolean(patch.widgets.storage))
-      next.widgets.storage = patch.widgets.storage;
     if (isBoolean(patch.showSeconds)) next.showSeconds = patch.showSeconds;
     if (isBoolean(patch.use24Hour)) next.use24Hour = patch.use24Hour;
     if (isHexColor(patch.barColor)) next.barColor = patch.barColor;
