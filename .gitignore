@@ -23,3 +23,10 @@ tmp/*
 GLAZE-APP-GUIDE.md
 GLAZE-AGENT-INSTRUCTIONS.md
 .glaze-runtime-context.md
+
+# Agent-related files — keep locally, NEVER commit remotely
+.agents/
+.claude/skills/
+.mcp.json
+AGENTS.md
+CLAUDE.md
