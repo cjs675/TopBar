@@ -15,6 +15,9 @@ export interface BarWidgets {
   clock: boolean;
   date: boolean;
   battery: boolean;
+  network: boolean;
+  center: boolean;
+  storage: boolean;
 }
 
 export interface BarSettings {
@@ -27,10 +30,18 @@ export interface BarSettings {
   barHeight: number;
   themePreset: string;
   fontFamily: string;
+  centerGlyph: string;
 }
 
+/**
+ * Narrow ASCII glyphs for the center of the bar. Kept short (max 9 columns) so
+ * they stay clear of the date/time and widget groups on any display width.
+ * The renderer mirrors this list in `bar-settings.ts`.
+ */
+export const CENTER_GLYPHS = ["(=^.^=)", "(=o.o=)", "(=~_~=)", "(=-.-)", "(=^o.^=)"] as const;
+
 export const DEFAULT_SETTINGS: BarSettings = {
-  widgets: { clock: true, date: true, battery: true },
+  widgets: { clock: true, date: true, battery: true, network: true, center: false, storage: false },
   showSeconds: false,
   use24Hour: false,
   barColor: "#1c1c1e",
@@ -39,7 +50,12 @@ export const DEFAULT_SETTINGS: BarSettings = {
   barHeight: 28,
   themePreset: "midnight",
   fontFamily: "jetbrains",
+  centerGlyph: "(=^.^=)",
 };
+
+function isCenterGlyph(value: unknown): value is string {
+  return isString(value) && (CENTER_GLYPHS as readonly string[]).includes(value);
+}
 
 let cached: BarSettings | null = null;
 let saveInProgress = false;
@@ -81,6 +97,9 @@ export function normalizeSettings(raw: unknown): BarSettings {
     if (isBoolean(raw.widgets.clock)) widgets.clock = raw.widgets.clock;
     if (isBoolean(raw.widgets.date)) widgets.date = raw.widgets.date;
     if (isBoolean(raw.widgets.battery)) widgets.battery = raw.widgets.battery;
+    if (isBoolean(raw.widgets.network)) widgets.network = raw.widgets.network;
+    if (isBoolean(raw.widgets.center)) widgets.center = raw.widgets.center;
+    if (isBoolean(raw.widgets.storage)) widgets.storage = raw.widgets.storage;
   }
 
   return {
@@ -93,6 +112,7 @@ export function normalizeSettings(raw: unknown): BarSettings {
     barHeight: clampInt(raw.barHeight, 20, 60, base.barHeight),
     themePreset: isString(raw.themePreset) ? raw.themePreset : base.themePreset,
     fontFamily: isString(raw.fontFamily) ? raw.fontFamily : base.fontFamily,
+    centerGlyph: isCenterGlyph(raw.centerGlyph) ? raw.centerGlyph : base.centerGlyph,
   };
 }
 
@@ -157,6 +177,10 @@ export async function saveSettings(patch: unknown): Promise<BarSettings> {
     if (isObject(patch.widgets)) {
       next.widgets = { ...current.widgets, ...normalizedPatch.widgets };
     }
+    if (isObject(patch.widgets) && isBoolean(patch.widgets.network))
+      next.widgets.network = patch.widgets.network;
+    if (isObject(patch.widgets) && isBoolean(patch.widgets.storage))
+      next.widgets.storage = patch.widgets.storage;
     if (isBoolean(patch.showSeconds)) next.showSeconds = patch.showSeconds;
     if (isBoolean(patch.use24Hour)) next.use24Hour = patch.use24Hour;
     if (isHexColor(patch.barColor)) next.barColor = patch.barColor;
@@ -167,6 +191,7 @@ export async function saveSettings(patch: unknown): Promise<BarSettings> {
     }
     if (isString(patch.themePreset)) next.themePreset = patch.themePreset;
     if (isString(patch.fontFamily)) next.fontFamily = patch.fontFamily;
+    if (isCenterGlyph(patch.centerGlyph)) next.centerGlyph = patch.centerGlyph;
   }
   cached = next;
   await persist();

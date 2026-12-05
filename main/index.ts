@@ -9,12 +9,10 @@ import { app, Menu, logger, screen, initDevToolsButtonState } from "@glaze/core/
 
 import { registerHandlers } from "./handlers/index.js";
 import { openSettingsWindow } from "./windows/settings-window.js";
-import {
-  createBarWindows,
-  relayoutBarWindows,
-  destroyBarWindows,
-} from "./windows/bar-windows.js";
+import { createBarWindows, relayoutBarWindows, destroyBarWindows } from "./windows/bar-windows.js";
 import { stopBatteryPolling } from "./services/battery-service.js";
+import { stopNetworkPolling } from "./services/network-service.js";
+import { stopStoragePolling } from "./services/storage-service.js";
 
 // ── IPC Handlers ──────────────────────────────────────────────────────
 // ipcMain is already wired to the IPC server by the runtime bootstrap.
@@ -89,6 +87,8 @@ app.on("activate", () => {
 app.on("before-quit", () => {
   logger.info("main", "App before-quit, cleaning up...");
   stopBatteryPolling();
+  stopNetworkPolling();
+  stopStoragePolling();
   destroyBarWindows();
 });
 

@@ -9,7 +9,16 @@
  */
 
 import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { Settings as SettingsIcon, BatteryCharging, BatteryLow, BatteryMedium, BatteryFull, Battery } from "lucide-react";
+import {
+  Settings as SettingsIcon,
+  BatteryCharging,
+  BatteryLow,
+  BatteryMedium,
+  BatteryFull,
+  Battery,
+  ArrowDown,
+  ArrowUp,
+} from "lucide-react";
 
 import {
   DEFAULT_SETTINGS,
@@ -25,7 +34,20 @@ interface BatteryState {
   present: boolean;
 }
 
+interface NetworkState {
+  downloadSpeed: number;
+  uploadSpeed: number;
+}
+
+interface StorageState {
+  free: number;
+  used: number;
+  total: number;
+}
+
 const EMPTY_BATTERY: BatteryState = { percent: null, charging: false, present: false };
+const EMPTY_NETWORK: NetworkState = { downloadSpeed: 0, uploadSpeed: 0 };
+const EMPTY_STORAGE: StorageState = { free: 0, used: 0, total: 0 };
 
 function pad(n: number): string {
   return n < 10 ? `0${n}` : String(n);
@@ -92,6 +114,66 @@ function useBattery(enabled: boolean): BatteryState {
   return battery;
 }
 
+function useNetwork(enabled: boolean): NetworkState {
+  const [network, setNetwork] = useState<NetworkState>(EMPTY_NETWORK);
+
+  useEffect(() => {
+    if (!enabled) {
+      setNetwork(EMPTY_NETWORK);
+      return;
+    }
+
+    let mounted = true;
+    void window.glazeAPI.glaze.ipc
+      .invoke<NetworkState>("network:get")
+      .then((state) => {
+        if (mounted) setNetwork(state);
+      })
+      .catch(() => {});
+
+    const unsubscribe = window.glazeAPI.glaze.ipc.on("network:changed", (_event, state) => {
+      setNetwork(state as NetworkState);
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [enabled]);
+
+  return network;
+}
+
+function useStorage(enabled: boolean): StorageState {
+  const [storage, setStorage] = useState<StorageState>(EMPTY_STORAGE);
+
+  useEffect(() => {
+    if (!enabled) {
+      setStorage(EMPTY_STORAGE);
+      return;
+    }
+
+    let mounted = true;
+    void window.glazeAPI.glaze.ipc
+      .invoke<StorageState>("storage:get")
+      .then((state) => {
+        if (mounted) setStorage(state);
+      })
+      .catch(() => {});
+
+    const unsubscribe = window.glazeAPI.glaze.ipc.on("storage:changed", (_event, state) => {
+      setStorage(state as StorageState);
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [enabled]);
+
+  return storage;
+}
+
 /**
  * Clock hook. When seconds are shown we tick every 1s. Otherwise we align the
  * first tick to the next minute boundary and then tick every 60s, so an idle
@@ -125,7 +207,7 @@ function useClock(showSeconds: boolean): Date {
 
 function formatTime(now: Date, use24Hour: boolean, showSeconds: boolean): string {
   const h24 = now.getHours();
-  const h = use24Hour ? h24 : (h24 % 12) || 12;
+  const h = use24Hour ? h24 : h24 % 12 || 12;
   let time = `${pad(h)}:${pad(now.getMinutes())}`;
   if (showSeconds) time += `:${pad(now.getSeconds())}`;
   if (!use24Hour) time += ` ${h24 >= 12 ? "PM" : "AM"}`;
@@ -138,6 +220,53 @@ function formatDate(now: Date): string {
     month: "short",
     day: "numeric",
   }).format(now);
+}
+
+function formatSpeed(bytesPerSec: number): string {
+  if (bytesPerSec < 1024) return `${Math.round(bytesPerSec)} B/s`;
+  if (bytesPerSec < 1024 * 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`;
+  return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function NetworkWidget({ network }: { network: NetworkState }) {
+  return (
+    <div className="no-drag flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5">
+        <ArrowDown className="shrink-0" size={13} strokeWidth={2} />
+        <span className="tabular-nums">{formatSpeed(network.downloadSpeed)}</span>
+      </div>
+      <span className="shrink-0 opacity-30" aria-hidden="true">
+        |
+      </span>
+      <div className="flex items-center gap-1.5">
+        <ArrowUp className="shrink-0" size={13} strokeWidth={2} />
+        <span className="tabular-nums">{formatSpeed(network.uploadSpeed)}</span>
+      </div>
+    </div>
+  );
+}
+
+function StorageWidget({ storage }: { storage: StorageState }) {
+  const usedPct = storage.total > 0 ? Math.round((storage.used / storage.total) * 100) : 0;
+  return (
+    <div className="no-drag flex items-center gap-1.5 shrink-0 min-w-0">
+      <span className="tabular-nums truncate">{`F: ${formatBytes(storage.free)}`}</span>
+      <span className="shrink-0 opacity-30" aria-hidden="true">
+        |
+      </span>
+      <span className="tabular-nums truncate">{`U: ${formatBytes(storage.used)}`}</span>
+      <span className="shrink-0 opacity-15 text-xs ml-1">
+        {usedPct}%
+      </span>
+    </div>
+  );
 }
 
 function BatteryWidget({ battery, settings }: { battery: BatteryState; settings: BarSettings }) {
@@ -164,12 +293,21 @@ export function HomeView() {
   const [settings] = useSettings();
   const now = useClock(settings.showSeconds);
   const battery = useBattery(settings.widgets.battery);
+  const network = useNetwork(settings.widgets.network);
+  const storage = useStorage(settings.widgets.storage);
 
   // Apply the active preset's colors unless the user is on "custom".
   const preset = getPreset(settings.themePreset);
-  const barColor = settings.themePreset === "custom" ? settings.barColor : (preset?.barColor ?? settings.barColor);
-  const textColor = settings.themePreset === "custom" ? settings.textColor : (preset?.textColor ?? settings.textColor);
-  const accentColor = settings.themePreset === "custom" ? settings.accentColor : (preset?.accentColor ?? settings.accentColor);
+  const barColor =
+    settings.themePreset === "custom" ? settings.barColor : (preset?.barColor ?? settings.barColor);
+  const textColor =
+    settings.themePreset === "custom"
+      ? settings.textColor
+      : (preset?.textColor ?? settings.textColor);
+  const accentColor =
+    settings.themePreset === "custom"
+      ? settings.accentColor
+      : (preset?.accentColor ?? settings.accentColor);
   const effectiveSettings: BarSettings = { ...settings, barColor, textColor, accentColor };
 
   const openSettings = useCallback(() => {
@@ -186,11 +324,14 @@ export function HomeView() {
   const showClock = settings.widgets.clock;
   const showDate = settings.widgets.date;
   const showBattery = settings.widgets.battery && battery.present;
+  const showNetwork = settings.widgets.network;
+  const showStorage = settings.widgets.storage;
+  const showCenter = settings.widgets.center;
   const hasLeft = showClock || showDate;
 
   return (
     <div
-      className="drag-region h-full w-full flex items-center justify-between select-none overflow-hidden"
+      className="drag-region relative h-full w-full flex items-center justify-between select-none overflow-hidden"
       style={{
         background: barColor,
         color: textColor,
@@ -202,6 +343,26 @@ export function HomeView() {
       }}
       onContextMenu={showContextMenu}
     >
+      {/* Center position: storage widget or center glyph. Absolutely positioned so it stays
+          centered regardless of left/right group widths. */}
+      {showStorage ? (
+        <span
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate"
+          style={{ maxWidth: "50%" }}
+          aria-hidden="true"
+        >
+          <StorageWidget storage={storage} />
+        </span>
+      ) : showCenter && (
+        <span
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate opacity-80"
+          style={{ maxWidth: "30%" }}
+          aria-hidden="true"
+        >
+          {settings.centerGlyph}
+        </span>
+      )}
+
       {/* Left group: date + clock */}
       <div className="flex items-center gap-2.5 min-w-0">
         {showDate && <span className="shrink-0 truncate">{formatDate(now)}</span>}
@@ -217,10 +378,16 @@ export function HomeView() {
         )}
       </div>
 
-      {/* Right group: battery + gear */}
+      {/* Right group: network + battery + gear */}
       <div className="flex items-center gap-2.5 min-w-0">
+        {showNetwork && <NetworkWidget network={network} />}
+        {showNetwork && showBattery && (
+          <span className="shrink-0 opacity-30" aria-hidden="true">
+            |
+          </span>
+        )}
         {showBattery && <BatteryWidget battery={battery} settings={effectiveSettings} />}
-        {hasLeft || showBattery ? (
+        {hasLeft || showBattery || showNetwork ? (
           <span className="shrink-0 opacity-30" aria-hidden="true">
             |
           </span>

@@ -23,7 +23,7 @@ function createBarWindow(display: Display): BrowserWindow {
     width: display.bounds.width,
     height,
     frame: false,
-    transparent: true,
+    transparent: false,
     backgroundColor: "#00000000",
     hasShadow: false,
     alwaysOnTop: true,
@@ -32,6 +32,7 @@ function createBarWindow(display: Display): BrowserWindow {
     show: false,
     webPreferences: {
       preload: getPreloadPath(),
+      backgroundThrottling: false,
     },
   });
 

@@ -26,6 +26,7 @@ import {
 import type { NativeThemeInfo } from "@glaze/core/ipc";
 
 import {
+  CENTER_GLYPHS,
   DEFAULT_SETTINGS,
   FONT_OPTIONS,
   THEME_PRESETS,
@@ -134,9 +135,15 @@ export function SettingsView() {
   };
 
   const isCustom = settings.themePreset === "custom";
-  const displayBarColor = isCustom ? settings.barColor : (getPreset(settings.themePreset)?.barColor ?? settings.barColor);
-  const displayTextColor = isCustom ? settings.textColor : (getPreset(settings.themePreset)?.textColor ?? settings.textColor);
-  const displayAccent = isCustom ? settings.accentColor : (getPreset(settings.themePreset)?.accentColor ?? settings.accentColor);
+  const displayBarColor = isCustom
+    ? settings.barColor
+    : (getPreset(settings.themePreset)?.barColor ?? settings.barColor);
+  const displayTextColor = isCustom
+    ? settings.textColor
+    : (getPreset(settings.themePreset)?.textColor ?? settings.textColor);
+  const displayAccent = isCustom
+    ? settings.accentColor
+    : (getPreset(settings.themePreset)?.accentColor ?? settings.accentColor);
 
   return (
     <ScrollArea
@@ -287,7 +294,10 @@ export function SettingsView() {
         <FieldSet title="Widgets">
           <FieldGroup>
             <Field orientation="horizontal" label="Clock">
-              <Switch checked={settings.widgets.clock} onCheckedChange={(v) => setWidget("clock", v)} />
+              <Switch
+                checked={settings.widgets.clock}
+                onCheckedChange={(v) => setWidget("clock", v)}
+              />
             </Field>
             <Field
               orientation="horizontal"
@@ -301,11 +311,7 @@ export function SettingsView() {
                 onCheckedChange={(v) => patch({ showSeconds: v })}
               />
             </Field>
-            <Field
-              orientation="horizontal"
-              label="24-hour time"
-              disabled={!settings.widgets.clock}
-            >
+            <Field orientation="horizontal" label="24-hour time" disabled={!settings.widgets.clock}>
               <Switch
                 checked={settings.use24Hour}
                 disabled={!settings.widgets.clock}
@@ -313,10 +319,52 @@ export function SettingsView() {
               />
             </Field>
             <Field orientation="horizontal" label="Date">
-              <Switch checked={settings.widgets.date} onCheckedChange={(v) => setWidget("date", v)} />
+              <Switch
+                checked={settings.widgets.date}
+                onCheckedChange={(v) => setWidget("date", v)}
+              />
             </Field>
             <Field orientation="horizontal" label="Battery">
-              <Switch checked={settings.widgets.battery} onCheckedChange={(v) => setWidget("battery", v)} />
+              <Switch
+                checked={settings.widgets.battery}
+                onCheckedChange={(v) => setWidget("battery", v)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="Network">
+              <Switch
+                checked={settings.widgets.network}
+                onCheckedChange={(v) => setWidget("network", v)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="Storage">
+              <Switch
+                checked={settings.widgets.storage}
+                onCheckedChange={(v) => setWidget("storage", v)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="Center glyph">
+              <Switch
+                checked={settings.widgets.center}
+                onCheckedChange={(v) => setWidget("center", v)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="Glyph" disabled={!settings.widgets.center}>
+              <Select
+                value={settings.centerGlyph}
+                onValueChange={(v) => patch({ centerGlyph: v })}
+                disabled={!settings.widgets.center}
+              >
+                <SelectTrigger size="small" variant="transparent" className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CENTER_GLYPHS.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           </FieldGroup>
         </FieldSet>

@@ -108,4 +108,3 @@ export function initBatteryListeners(): void {
     void refreshBattery().catch(() => {});
   });
 }
-

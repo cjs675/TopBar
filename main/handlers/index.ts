@@ -11,11 +11,10 @@ import { app, ipcMain, logger, Menu, screen } from "@glaze/core/backend";
 
 import { getSettingsWindow, openSettingsWindow } from "../windows/settings-window.js";
 import { relayoutBarWindows } from "../windows/bar-windows.js";
-import {
-  loadSettings,
-  saveSettings,
-} from "../services/settings-service.js";
+import { loadSettings, saveSettings } from "../services/settings-service.js";
 import { getBattery, startBatteryPolling } from "../services/battery-service.js";
+import { getNetwork, startNetworkPolling } from "../services/network-service.js";
+import { getStorage, startStoragePolling } from "../services/storage-service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +39,20 @@ export function registerHandlers(): void {
   startBatteryPolling();
   ipcMain.handle("battery:get", async () => {
     return await getBattery();
+  });
+
+  // ── Network ──────────────────────────────────────────────────────────
+  // One shared 2s timer; renderers only subscribe.
+  startNetworkPolling();
+  ipcMain.handle("network:get", async () => {
+    return await getNetwork();
+  });
+
+  // ── Storage ──────────────────────────────────────────────────────────
+  // One shared 30s timer; storage changes slowly; renderers only subscribe.
+  startStoragePolling();
+  ipcMain.handle("storage:get", async () => {
+    return await getStorage();
   });
 
   // ── Settings window ──────────────────────────────────────────────────

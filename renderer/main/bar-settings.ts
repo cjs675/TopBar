@@ -11,6 +11,9 @@ export interface BarWidgets {
   clock: boolean;
   date: boolean;
   battery: boolean;
+  network: boolean;
+  center: boolean;
+  storage: boolean;
 }
 
 export interface BarSettings {
@@ -23,10 +26,18 @@ export interface BarSettings {
   barHeight: number;
   themePreset: string;
   fontFamily: string;
+  centerGlyph: string;
 }
 
+/**
+ * Narrow ASCII glyphs for the center of the bar. Kept short (max 9 columns) so
+ * they stay clear of the date/time and widget groups on any display width.
+ * Mirrors `CENTER_GLYPHS` in the backend settings service.
+ */
+export const CENTER_GLYPHS = ["(=^.^=)", "(=o.o=)", "(=~_~=)", "(=-.-)", "(=^o.^=)"] as const;
+
 export const DEFAULT_SETTINGS: BarSettings = {
-  widgets: { clock: true, date: true, battery: true },
+  widgets: { clock: true, date: true, battery: true, network: true, center: false, storage: false },
   showSeconds: false,
   use24Hour: false,
   barColor: "#1c1c1e",
@@ -35,6 +46,7 @@ export const DEFAULT_SETTINGS: BarSettings = {
   barHeight: 28,
   themePreset: "midnight",
   fontFamily: "jetbrains",
+  centerGlyph: "(=^.^=)",
 };
 
 export interface FontOption {
@@ -49,7 +61,11 @@ export interface FontOption {
  * built-in macOS fonts.
  */
 export const FONT_OPTIONS: FontOption[] = [
-  { id: "jetbrains", name: "JetBrains Mono", stack: '"JetBrains Mono", "SF Mono", "Menlo", "Monaco", monospace' },
+  {
+    id: "jetbrains",
+    name: "JetBrains Mono",
+    stack: '"JetBrains Mono", "SF Mono", "Menlo", "Monaco", monospace',
+  },
   { id: "sf-mono", name: "SF Mono", stack: '"SF Mono", "Menlo", "Monaco", monospace' },
   { id: "menlo", name: "Menlo", stack: '"Menlo", "Monaco", monospace' },
   { id: "monaco", name: "Monaco", stack: '"Monaco", monospace' },
@@ -76,13 +92,62 @@ export interface ThemePreset {
  * inflation needed.
  */
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "midnight", name: "Midnight", appearance: "dark", barColor: "#1c1c1e", textColor: "#f5f5f7", accentColor: "#0a84ff" },
-  { id: "graphite", name: "Graphite", appearance: "dark", barColor: "#3a3a3c", textColor: "#ffffff", accentColor: "#8e8e93" },
-  { id: "ocean", name: "Ocean", appearance: "dark", barColor: "#0d1b2a", textColor: "#cfe3f0", accentColor: "#5ac8fa" },
-  { id: "rose", name: "Rose", appearance: "dark", barColor: "#2a1a1f", textColor: "#ffd6e0", accentColor: "#ff375f" },
-  { id: "solar", name: "Solar", appearance: "light", barColor: "#fdf6e3", textColor: "#3a2f14", accentColor: "#b8860b" },
-  { id: "mist", name: "Mist", appearance: "light", barColor: "#eef2f7", textColor: "#1d1d1f", accentColor: "#007aff" },
-  { id: "custom", name: "Custom", appearance: "dark", barColor: "#1c1c1e", textColor: "#f5f5f7", accentColor: "#0a84ff" },
+  {
+    id: "midnight",
+    name: "Midnight",
+    appearance: "dark",
+    barColor: "#1c1c1e",
+    textColor: "#f5f5f7",
+    accentColor: "#0a84ff",
+  },
+  {
+    id: "graphite",
+    name: "Graphite",
+    appearance: "dark",
+    barColor: "#3a3a3c",
+    textColor: "#ffffff",
+    accentColor: "#8e8e93",
+  },
+  {
+    id: "ocean",
+    name: "Ocean",
+    appearance: "dark",
+    barColor: "#0d1b2a",
+    textColor: "#cfe3f0",
+    accentColor: "#5ac8fa",
+  },
+  {
+    id: "rose",
+    name: "Rose",
+    appearance: "dark",
+    barColor: "#2a1a1f",
+    textColor: "#ffd6e0",
+    accentColor: "#ff375f",
+  },
+  {
+    id: "solar",
+    name: "Solar",
+    appearance: "light",
+    barColor: "#fdf6e3",
+    textColor: "#3a2f14",
+    accentColor: "#b8860b",
+  },
+  {
+    id: "mist",
+    name: "Mist",
+    appearance: "light",
+    barColor: "#eef2f7",
+    textColor: "#1d1d1f",
+    accentColor: "#007aff",
+  },
+  {
+    id: "custom",
+    name: "Custom",
+    appearance: "dark",
+    barColor: "#1c1c1e",
+    textColor: "#f5f5f7",
+    accentColor: "#0a84ff",
+  },
 ];
 
 export function getPreset(id: string): ThemePreset | undefined {
@@ -106,6 +171,9 @@ export function mergeSettings(raw: unknown): BarSettings {
     if (typeof raw.widgets.clock === "boolean") widgets.clock = raw.widgets.clock;
     if (typeof raw.widgets.date === "boolean") widgets.date = raw.widgets.date;
     if (typeof raw.widgets.battery === "boolean") widgets.battery = raw.widgets.battery;
+    if (typeof raw.widgets.network === "boolean") widgets.network = raw.widgets.network;
+    if (typeof raw.widgets.center === "boolean") widgets.center = raw.widgets.center;
+    if (typeof raw.widgets.storage === "boolean") widgets.storage = raw.widgets.storage;
   }
 
   return {
@@ -118,5 +186,10 @@ export function mergeSettings(raw: unknown): BarSettings {
     barHeight: typeof raw.barHeight === "number" ? raw.barHeight : base.barHeight,
     themePreset: typeof raw.themePreset === "string" ? raw.themePreset : base.themePreset,
     fontFamily: typeof raw.fontFamily === "string" ? raw.fontFamily : base.fontFamily,
+    centerGlyph:
+      typeof raw.centerGlyph === "string" &&
+      (CENTER_GLYPHS as readonly string[]).includes(raw.centerGlyph)
+        ? raw.centerGlyph
+        : base.centerGlyph,
   };
 }
