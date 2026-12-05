@@ -3,7 +3,7 @@
   "name": "topbar",
   "version": "1.0.0",
   "productName": "TopBar",
-  "description": "Customize your menu bar display",
+  "description": "Customizable menu bar for macOS",
   "iconDescription": "A macOS menu bar customization tool that replaces the default top system bar with a personalized widget showing date, time, battery percentage, and other system information. Users can toggle displayed elements and customize colors beyond macOS's standard light grey and black defaults. Think of a horizontal bar or status indicator, a palette of colors, or a clock face at the top of a screen. Aesthetic: minimal, lightweight, customizable.",
   "private": true,
   "type": "module",
@@ -57,17 +57,20 @@
     "node": ">=24"
   },
   "packageManager": "npm@11.11.0+sha512-82gRxKrh/eY5UnNorkTFcdBQAGpgjWehkfGVqAGlJjejEtJZGGJUqjo3mbBTNbc5BTnPKGVtGPBZGhElujX5cw==",
+  "overrides": {
+    "seroval": "1.6.8"
+  },
   "glaze": {
     "appId": "topbar-local-19535tws",
     "variant": "local",
     "capabilities": {},
-    "sdkVersion": "0.14.3.0",
+    "sdkVersion": "0.14.6.0",
     "createdAt": "2026-09-28T16:46:33.381Z",
     "lastMigration": "sdk-projection-paths",
     "host": {
-      "minVersion": "0.14.3.0"
+      "minVersion": "0.14.6.0"
     },
-    "updatedAt": 1790614881492
+    "updatedAt": 1796496228437
   },
   "appConfig": {
     "macOS": {
